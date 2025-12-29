@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Ich lerne Rust – Lern-Doku</title>
+        <link rel="stylesheet" href="style.css" />
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css"
+        />
+        <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+        <script>
+            mermaid.initialize({ startOnLoad: true, theme: "dark" });
+        </script>
+    </head>
+    <body>
+        <header>
+            <div class="bar">
+                <strong>Ich lerne Rust – Jira PPM</strong>
+                <nav class="top-nav">
+                    <a href="index.html">Home</a>
+                    <a href="00_projektkarte.html">Projektkarte</a>
+                    <a href="10_architektur.html">Architektur</a>
+                    <a href="20_request_flow.html">Flow</a>
+                    <a href="30_axum.html">Axum</a>
+                    <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+                    <a href="40_tokio_async.html">Tokio</a>
+                    <a href="50_sqlx.html">SQLx</a>
+                    <a href="60_reqwest.html">Reqwest</a>
+                    <a href="70_serde.html">Serde</a>
+                    <a href="80_errors_anyhow.html">Errors</a>
+                    <a href="90_async_trait.html">async-trait</a>
+                    <a href="99_glossar.html">Glossar</a>
+                </nav>
+            </div>
+        </header>
+
+        <div class="page">
+            <aside class="toc">
+                <h3>Inhalt</h3>
+                <ul>
+                    <li><a href="#wie-lesen">So liest du diese Doku</a></li>
+                    <li><a href="#was-ist-drin">Was ist drin?</a></li>
+                    <li><a href="#crates">Crates im Projekt</a></li>
+                    <li><a href="#links">Links zu den Seiten</a></li>
+                    <li><a href="#changelog">Changelog</a></li>
+                </ul>
+            </aside>
+
+            <main>
+                <h1>Ich lerne Rust – Backend</h1>
+                <p>
+                    Diese Doku begleitet das Jira-PPM-Rust-Projekt. Alles ist
+                    „für Einsteiger, aber präzise“. Jede Seite hat Lernboxen,
+                    Mini-Beispiele und Stolperfallen.
+                </p>
+
+                <section id="wie-lesen">
+                    <h2>So liest du diese Doku</h2>
+                    <div class="box">
+                        <strong>In 1 Satz:</strong> Lies erst die Projektkarte,
+                        dann Architektur, dann den Request-Flow – danach kannst
+                        du gezielt in Axum, Tokio, SQLx & Co. springen.
+                    </div>
+                    <ul class="list-inline">
+                        <li>Kurze Kapitel, viele Beispiele</li>
+                        <li>Mermaid-Diagramme für Flows</li>
+                        <li>Links zu offizieller Doku</li>
+                    </ul>
+                </section>
+
+                <section id="was-ist-drin">
+                    <h2>Was ist drin?</h2>
+                    <p>
+                        Das Projekt ist ein Rust-Backend mit Axum (HTTP), SQLx
+                        (PostgreSQL), reqwest (HTTP-Client für Jira) und klaren
+                        Layern: presentation → application → domain →
+                        infrastructure.
+                    </p>
+                    <div class="card">
+                        <span class="pill">Stack</span>
+                        tokio(full), axum, sqlx(postgres, macros, uuid, chrono,
+                        runtime-tokio-rustls), reqwest(json), serde(derive),
+                        serde_json, anyhow, async-trait, dotenvy
+                    </div>
+                </section>
+
+                <section id="crates">
+                    <h2>Crates im Projekt</h2>
+                    <ul class="list-inline">
+                        <li>axum 0.8 – Router/Handler</li>
+                        <li>tokio – Async Runtime</li>
+                        <li>sqlx – Postgres-Zugriff</li>
+                        <li>reqwest – HTTP-Client</li>
+                        <li>serde/serde_json – DTOs</li>
+                        <li>anyhow – Fehler</li>
+                        <li>async-trait – async in Traits</li>
+                        <li>dotenvy – ENV laden</li>
+                    </ul>
+                </section>
+
+                <section id="links">
+                    <h2>Links zu den Seiten</h2>
+                    <ul>
+                        <li>
+                            <a href="00_projektkarte.html">00 Projektkarte</a>
+                        </li>
+                        <li>
+                            <a href="10_architektur.html">10 Architektur</a>
+                        </li>
+                        <li>
+                            <a href="20_request_flow.html">20 Request Flow</a>
+                        </li>
+                        <li><a href="30_axum.html">30 Axum</a></li>
+                        <li>
+                            <a href="35_rust_konzepte.html">35 Rust-Konzepte</a>
+                        </li>
+                        <li>
+                            <a href="40_tokio_async.html">40 Tokio & Async</a>
+                        </li>
+                        <li><a href="50_sqlx.html">50 SQLx</a></li>
+                        <li><a href="60_reqwest.html">60 Reqwest</a></li>
+                        <li><a href="70_serde.html">70 Serde</a></li>
+                        <li>
+                            <a href="80_errors_anyhow.html"
+                                >80 Errors & anyhow</a
+                            >
+                        </li>
+                        <li>
+                            <a href="90_async_trait.html">90 async-trait</a>
+                        </li>
+                        <li><a href="99_glossar.html">99 Glossar</a></li>
+                    </ul>
+                </section>
+
+                <section id="changelog">
+                    <h2>Changelog</h2>
+                    <div class="card">
+                        <iframe
+                            src="_changelog.html"
+                            style="
+                                width: 100%;
+                                height: 180px;
+                                border: 0;
+                                background: transparent;
+                            "
+                        ></iframe>
+                    </div>
+                </section>
+
+                <div class="nav-buttons">
+                    <span></span>
+                    <a href="00_projektkarte.html">Weiter → Projektkarte</a>
+                </div>
+            </main>
+        </div>
+
+        <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+        <script>
+            hljs.highlightAll();
+        </script>
+    </body>
+</html>

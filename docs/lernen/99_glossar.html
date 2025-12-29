@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>99 Glossar</title>
+        <link rel="stylesheet" href="style.css" />
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css"
+        />
+        <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+        <script>
+            mermaid.initialize({ startOnLoad: true, theme: "dark" });
+        </script>
+    </head>
+    <body>
+        <header>
+            <div class="bar">
+                <strong>Glossar</strong>
+                <nav class="top-nav">
+                    <a href="index.html">Home</a>
+                    <a href="00_projektkarte.html">Projektkarte</a>
+                    <a href="10_architektur.html">Architektur</a>
+                    <a href="20_request_flow.html">Flow</a>
+                    <a href="30_axum.html">Axum</a>
+                    <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+                    <a href="40_tokio_async.html">Tokio</a>
+                    <a href="50_sqlx.html">SQLx</a>
+                    <a href="60_reqwest.html">Reqwest</a>
+                    <a href="70_serde.html">Serde</a>
+                    <a href="80_errors_anyhow.html">Errors</a>
+                    <a href="90_async_trait.html">async-trait</a>
+                    <a href="99_glossar.html">Glossar</a>
+                </nav>
+            </div>
+        </header>
+
+        <div class="page">
+            <aside class="toc">
+                <h3>Begriffe</h3>
+                <ul>
+                    <li><a href="#axum">Axum</a></li>
+                    <li><a href="#tokio">Tokio</a></li>
+                    <li><a href="#sqlx">SQLx</a></li>
+                    <li><a href="#reqwest">Reqwest</a></li>
+                    <li><a href="#serde">Serde</a></li>
+                    <li><a href="#anyhow">anyhow</a></li>
+                    <li><a href="#asynctrait">async-trait</a></li>
+                    <li><a href="#domain">Domain</a></li>
+                    <li><a href="#ports">Ports</a></li>
+                </ul>
+            </aside>
+
+            <main>
+                <h1>99 Glossar</h1>
+                <p>Kurzdefinitionen mit Links zur offiziellen Doku.</p>
+
+                <section id="axum">
+                    <h3>Axum</h3>
+                    <p>
+                        Web-Framework auf Tokio-Basis. Nutzt Tower-Layer.
+                        <a href="https://docs.rs/axum">Doku</a>
+                    </p>
+                </section>
+                <section id="tokio">
+                    <h3>Tokio</h3>
+                    <p>
+                        Async-Runtime für Rust (Scheduler, Net IO).
+                        <a href="https://tokio.rs/tokio/tutorial">Tutorial</a>
+                    </p>
+                </section>
+                <section id="sqlx">
+                    <h3>SQLx</h3>
+                    <p>
+                        Async SQL-Client mit Compile-Time-Checking (wenn
+                        aktiviert). <a href="https://docs.rs/sqlx">Doku</a>
+                    </p>
+                </section>
+                <section id="reqwest">
+                    <h3>Reqwest</h3>
+                    <p>
+                        HTTP-Client, baut auf hyper.
+                        <a href="https://docs.rs/reqwest">Doku</a>
+                    </p>
+                </section>
+                <section id="serde">
+                    <h3>Serde</h3>
+                    <p>
+                        Serialization/Deserialization-Framework.
+                        <a href="https://serde.rs/">Serde.rs</a>
+                    </p>
+                </section>
+                <section id="anyhow">
+                    <h3>anyhow</h3>
+                    <p>
+                        Bequeme Fehlerhülle für Applikationscode.
+                        <a href="https://docs.rs/anyhow">Doku</a>
+                    </p>
+                </section>
+                <section id="asynctrait">
+                    <h3>async-trait</h3>
+                    <p>
+                        Macro, um async-Methoden in Traits zu nutzen.
+                        <a href="https://docs.rs/async-trait">Doku</a>
+                    </p>
+                </section>
+                <section id="domain">
+                    <h3>Domain</h3>
+                    <p>
+                        Fachmodell (hier <code>JiraUser</code>,
+                        <code>Abteilung</code>, <code>UserRole</code>), ohne IO.
+                    </p>
+                </section>
+                <section id="ports">
+                    <h3>Ports</h3>
+                    <p>
+                        Traits, die Infrastruktur abstrahieren (z. B.
+                        <code>UserRepository</code>, <code>JiraGateway</code>).
+                        Application spricht nur diese.
+                    </p>
+                </section>
+
+                <div class="nav-buttons">
+                    <a href="90_async_trait.html">← Zurück</a>
+                    <a href="index.html">Zurück zum Start</a>
+                </div>
+            </main>
+        </div>
+
+        <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+        <script>
+            hljs.highlightAll();
+        </script>
+    </body>
+</html>

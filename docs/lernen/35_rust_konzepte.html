@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>35 Rust-Konzepte im Projekt</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "dark" });</script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <strong>Rust-Konzepte</strong>
+      <nav class="top-nav">
+        <a href="index.html">Home</a>
+        <a href="00_projektkarte.html">Projektkarte</a>
+        <a href="10_architektur.html">Architektur</a>
+        <a href="20_request_flow.html">Flow</a>
+        <a href="30_axum.html">Axum</a>
+        <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+        <a href="40_tokio_async.html">Tokio</a>
+        <a href="50_sqlx.html">SQLx</a>
+        <a href="60_reqwest.html">Reqwest</a>
+        <a href="70_serde.html">Serde</a>
+        <a href="80_errors_anyhow.html">Errors</a>
+        <a href="90_async_trait.html">async-trait</a>
+        <a href="99_glossar.html">Glossar</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="toc">
+      <h3>Abschnitte</h3>
+      <ul>
+        <li><a href="#async">async/await & Tokio</a></li>
+        <li><a href="#result">Result & anyhow</a></li>
+        <li><a href="#traits">Traits & async-trait</a></li>
+        <li><a href="#ownership">Ownership & Borrowing</a></li>
+        <li><a href="#lab">Mini-Lab</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <h1>35 Rust-Konzepte im Projekt</h1>
+      <div class="box">
+        <strong>In 1 Satz:</strong> Hier lernst du, wie die Rust-Grundideen (async, Result, Traits, Ownership) in den echten Dateien eingesetzt werden.
+      </div>
+
+      <section id="async">
+        <h2>async/await & Tokio</h2>
+        <pre><code class="language-rust">// src/main.rs
+#[tokio::main]
+async fn main() -&gt; anyhow::Result&lt;()&gt; {
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await?;
+    axum::serve(listener, app).await?;
+    Ok(())
+}</code></pre>
+        <p><strong>Idee:</strong> <code>async fn</code> liefert ein Future; <code>.await</code> gibt den Thread frei, bis IO fertig ist. Tokio stellt Scheduler & Reactor. (Glossar: <a href="99_glossar.html#tokio">Tokio</a>)</p>
+        <div class="box warn">
+          <strong>Stolperfalle:</strong> Blockierendes <code>std::thread::sleep</code> im Handler würde den Tokio-Worker anhalten; nutze <code>tokio::time::sleep</code>.
+        </div>
+        <div class="box">
+          <strong>Merksatz:</strong> Futures sind faul – erst <code>.await</code> startet die Arbeit.
+        </div>
+      </section>
+
+      <section id="result">
+        <h2>Result & anyhow</h2>
+        <pre><code class="language-rust">// src/application/user_service.rs
+pub async fn get_user_by_email(&self, email: &str) -&gt; Result&lt;JiraUser&gt; {
+    self.repo
+        .find_by_email(email)
+        .await?
+        .ok_or_else(|| anyhow!("User not found: {email}"))
+}</code></pre>
+        <p><strong>Idee:</strong> <code>Result&lt;T, E&gt;</code> signalisiert Erfolg/Fehler. <code>?</code> propagiert den Fehler nach oben. <code>anyhow::Error</code> ist eine bequeme Fehlerhülle (Glossar: <a href="99_glossar.html#anyhow">anyhow</a>).</p>
+        <div class="box warn">
+          <strong>Stolperfalle:</strong> <code>? </code> beendet die Funktion früh – nachfolgender Code läuft nicht.
+        </div>
+        <div class="box">
+          <strong>Merksatz:</strong> <code>? </code> heißt „bei Fehler sofort zurück“.
+        </div>
+      </section>
+
+      <section id="traits">
+        <h2>Traits & async-trait</h2>
+        <pre><code class="language-rust">// src/application/user_service.rs
+#[async_trait::async_trait]
+pub trait UserRepository: Send + Sync {
+    async fn find_by_email(&self, email: &str) -&gt; Result&lt;Option&lt;JiraUser&gt;&gt;;
+    async fn create(&self, user: JiraUser) -&gt; Result&lt;()&gt;;
+    // ...
+}</code></pre>
+        <p><strong>Idee:</strong> Traits definieren Verhalten. <code>async-trait</code> versteckt die notwendige <code>BoxFuture</code>-Magie, damit async-Methoden erlaubt sind. <code>Send + Sync</code> erlaubt Thread-Sharing. (Glossar: <a href="99_glossar.html#asynctrait">async-trait</a>)</p>
+        <div class="box warn">
+          <strong>Stolperfalle:</strong> async-trait allokiert meist auf dem Heap; für High-Perf könnte man manuell <code>impl Future</code> schreiben, hier unkritisch.
+        </div>
+        <div class="box">
+          <strong>Merksatz:</strong> Ports sind Traits; Implementierungen leben in Infrastructure.
+        </div>
+      </section>
+
+      <section id="ownership">
+        <h2>Ownership & Borrowing</h2>
+        <pre><code class="language-rust">// src/presentation/http.rs
+async fn create_user(
+    State(state): State&lt;SharedState&gt;,      // Arc&lt;AppState&gt; wird geklont (cheap)
+    Path(email): Path&lt;String&gt;,              // owned String aus dem Pfad
+    Json(body): Json&lt;CreateUserRequest&gt;,    // owned DTO aus Body
+) -&gt; ApiResult&lt;impl IntoResponse&gt; {
+    state.user_service
+        .create_user(&email, &body.department, &body.role) // &str borrows
+        .await?;
+    Ok((StatusCode::CREATED, Json(UserCreated { email }))) // email wird movt
+}</code></pre>
+        <ul>
+          <li><code>SharedState</code> ist <code>Arc&lt;AppState&gt;</code> → Clone kopiert nur den Zeiger.</li>
+          <li><code>Path(email): Path&lt;String&gt;</code> nimmt Ownership des Pfad-Strings.</li>
+          <li><code>&email</code> gibt einen Borrow (<code>&str</code>) an den Service (keine Kopie).</li>
+          <li>Rückgabe verschiebt <code>email</code> in die Response (<code>UserCreated</code>).</li>
+        </ul>
+        <div class="box">
+          <strong>Merksatz:</strong> Nimm Owner im Handler, borrows ins Innere – so bleibt die Signatur schlank.
+        </div>
+      </section>
+
+      <section id="lab">
+        <h2>Mini-Lab</h2>
+        <ol>
+          <li>Füge in <code>src/presentation/http.rs</code> einen <code>GET /health/details</code>-Handler hinzu, der JSON <code>{"status":"ok","uptime":0}</code> zurückgibt.</li>
+          <li>Nutze <code>State</code>, um z. B. die Anzahl User <code>state.user_service.get_all_users().await?.len()</code> zurückzugeben.</li>
+          <li>Teste mit <code>cargo check</code> und <code>curl http://localhost:3000/health/details</code>.</li>
+        </ol>
+        <div class="box warn">
+          <strong>Hinweis:</strong> Denk an Pfad-Syntax <code>{}</code> und JSON-Response via <code>Json</code>.
+        </div>
+      </section>
+
+      <div class="nav-buttons">
+        <a href="30_axum.html">← Zurück</a>
+        <a href="40_tokio_async.html">Weiter → Tokio & Async</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+</body>
+</html>

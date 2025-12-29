@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>60 Reqwest</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "dark" });</script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <strong>Reqwest</strong>
+      <nav class="top-nav">
+        <a href="index.html">Home</a>
+        <a href="00_projektkarte.html">Projektkarte</a>
+        <a href="10_architektur.html">Architektur</a>
+        <a href="20_request_flow.html">Flow</a>
+        <a href="30_axum.html">Axum</a>
+        <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+        <a href="40_tokio_async.html">Tokio</a>
+        <a href="50_sqlx.html">SQLx</a>
+        <a href="60_reqwest.html">Reqwest</a>
+        <a href="70_serde.html">Serde</a>
+        <a href="80_errors_anyhow.html">Errors</a>
+        <a href="90_async_trait.html">async-trait</a>
+        <a href="99_glossar.html">Glossar</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="toc">
+      <h3>Abschnitte</h3>
+      <ul>
+        <li><a href="#client">Client-Setup</a></li>
+        <li><a href="#call">Jira-Call</a></li>
+        <li><a href="#learn">Lernboxen</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <h1>60 Reqwest</h1>
+      <div class="box">
+        <strong>In 1 Satz:</strong> Jira-HTTP geht über einen vorkonfigurierten <code>reqwest::Client</code> mit Basic Auth und JSON-Parsing.
+      </div>
+
+      <section id="client">
+        <h2>Client-Setup</h2>
+        <pre><code class="language-rust">pub fn new(cfg: &JiraConfig) -&gt; anyhow::Result&lt;Self&gt; {
+    let mut headers = HeaderMap::new();
+    headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
+    headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+
+    let http = Client::builder()
+        .default_headers(headers)
+        .user_agent("jira-ppm/0.1")
+        .build()?;
+
+    Ok(Self { http, base_url: cfg.jira_base_url.clone(), auth_email: cfg.jira_email.clone(), token: cfg.jira_api_token.clone() })
+}</code></pre>
+        <div class="box warn">
+          <strong>Typische Stolperfalle:</strong> Base URL muss ohne Slash enden, sonst doppelte Slashes im Request.
+        </div>
+      </section>
+
+      <section id="call">
+        <h2>Jira-Call</h2>
+        <pre><code class="language-rust">let url = format!("{}/rest/api/3/user/search?query={}", self.base_url, email);
+let users = self.http
+    .get(url)
+    .basic_auth(&self.auth_email, Some(&self.token))
+    .send()
+    .await?
+    .error_for_status()?
+    .json::<Vec&lt;JiraUserDto&gt;>()
+    .await?;
+let user = users.into_iter().next().context("No user found")?;</code></pre>
+        <div class="box">
+          <strong>Merksatz:</strong> <code>error_for_status()</code> wandelt HTTP-Fehler in Rust-Errors. <code>JiraUserDto</code> lebt in <code>infrastructure/jira/dto.rs</code>.
+        </div>
+      </section>
+
+      <section id="learn">
+        <h2>Lernboxen</h2>
+        <div class="box">
+          <strong>Mini-Beispiel</strong><br>
+          <pre><code class="language-rust">// Body als JSON posten (falls nötig)
+let res = client.post("https://example.com")
+    .json(&my_payload)
+    .send()
+    .await?;</code></pre>
+        </div>
+        <div class="box">
+          <strong>Mini-Quiz</strong><br>
+          1) Wo wird Basic Auth gesetzt?<br>
+          2) Was macht <code>error_for_status()</code>?
+        </div>
+      </section>
+
+      <div class="nav-buttons">
+        <a href="50_sqlx.html">← Zurück</a>
+        <a href="70_serde.html">Weiter → Serde</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+</body>
+</html>

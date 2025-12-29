@@ -48,6 +48,13 @@ impl<R: UserRepository, J: JiraGateway> UserService<R, J> {
         self.repo.list_all().await
     }
 
+    pub async fn get_user_by_email(&self, email: &str) -> Result<JiraUser> {
+        self.repo
+            .find_by_email(email)
+            .await?
+            .ok_or_else(|| anyhow!("User not found: {email}"))
+    }
+
     pub async fn sync_user_with_jira(&self, email: &str) -> Result<JiraUser> {
         let mut user = self
             .repo

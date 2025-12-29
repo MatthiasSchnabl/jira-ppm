@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="de">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>00 Projektkarte</title>
+        <link rel="stylesheet" href="style.css" />
+        <link
+            rel="stylesheet"
+            href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css"
+        />
+        <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+        <script>
+            mermaid.initialize({ startOnLoad: true, theme: "dark" });
+        </script>
+    </head>
+    <body>
+        <header>
+            <div class="bar">
+                <strong>Projektkarte</strong>
+                <nav class="top-nav">
+                    <a href="index.html">Home</a>
+                    <a href="00_projektkarte.html">Projektkarte</a>
+                    <a href="10_architektur.html">Architektur</a>
+                    <a href="20_request_flow.html">Flow</a>
+                    <a href="30_axum.html">Axum</a>
+                    <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+                    <a href="40_tokio_async.html">Tokio</a>
+                    <a href="50_sqlx.html">SQLx</a>
+                    <a href="60_reqwest.html">Reqwest</a>
+                    <a href="70_serde.html">Serde</a>
+                    <a href="80_errors_anyhow.html">Errors</a>
+                    <a href="90_async_trait.html">async-trait</a>
+                    <a href="99_glossar.html">Glossar</a>
+                </nav>
+            </div>
+        </header>
+
+        <div class="page">
+            <aside class="toc">
+                <h3>Abschnitte</h3>
+                <ul>
+                    <li><a href="#karte">Ordner & Module</a></li>
+                    <li><a href="#crate">Cargo.toml</a></li>
+                    <li><a href="#config">Config & ENV</a></li>
+                    <li><a href="#mermaid">Mermaid-Projektkarte</a></li>
+                </ul>
+            </aside>
+
+            <main>
+                <h1>00 Projektkarte</h1>
+                <div class="box">
+                    <strong>In 1 Satz:</strong> Diese Karte zeigt, wo welche
+                    Dateien liegen und wofür sie da sind – wie ein Stadtplan
+                    fürs Repo.
+                </div>
+
+                <section id="karte">
+                    <h2>Ordner & Module</h2>
+                    <ul>
+                        <li>
+                            <code>src/main.rs</code> – Bootstrapping,
+                            Axum-Server auf Port 3000, Wiring der Services.
+                        </li>
+                        <li>
+                            <code>src/presentation/http.rs</code> – Router &
+                            Handler (Axum), DTOs, Fehler-Response.
+                        </li>
+                        <li>
+                            <code>src/application/user_service.rs</code> –
+                            Use-Cases (create, get, delete, sync) und Ports.
+                        </li>
+                        <li>
+                            <code>src/domain/user.rs</code> – Fachmodell
+                            (Abteilung, UserRole, JiraUser, Regeln).
+                        </li>
+                        <li>
+                            <code
+                                >src/infrastructure/db/user_repository.rs</code
+                            >
+                            – SQLx-Adapter (Postgres) implementiert Repo-Port.
+                        </li>
+                        <li>
+                            <code>src/infrastructure/jira/client.rs</code> –
+                            Reqwest-Client für Jira, implementiert Gateway-Port.
+                        </li>
+                        <li>
+                            <code>src/infrastructure/config.rs</code> – ENV
+                            laden (Supabase, Jira).
+                        </li>
+                        <li>
+                            <code>docs/</code> – Projekt-Docs;
+                            <code>docs/lernen/</code> enthält diese Lern-Doku.
+                        </li>
+                    </ul>
+                </section>
+
+                <section id="crate">
+                    <h2>Cargo.toml (Crate-Auszug)</h2>
+                    <pre><code class="language-toml">tokio = { version = "1", features = ["full"] }
+axum = "0.8.8"
+sqlx = { version = "0.8.6", features = ["runtime-tokio-rustls", "postgres", "macros", "uuid", "chrono"] }
+reqwest = { version = "0.12", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+async-trait = "0.1"
+dotenvy = "0.15"</code></pre>
+                    <div class="box">
+                        <strong>Merksatz:</strong> Die Crates spiegeln die
+                        Layer: Axum (presentation), Services +
+                        anyhow/async-trait (application), Domain pur,
+                        SQLx/reqwest (infrastructure), Tokio für alles Async.
+                    </div>
+                </section>
+
+                <section id="config">
+                    <h2>Config & ENV</h2>
+                    <p>
+                        <code>src/infrastructure/config.rs</code> lädt
+                        ENV-Variablen (Supabase DB, Supabase URL, Service Role
+                        Key, Jira Base URL, Jira E-Mail, Jira Token). Nutzt
+                        <code>dotenvy::dotenv()</code>, daher kannst du eine
+                        <code>.env</code> anlegen.
+                    </p>
+                    <div class="box warn">
+                        <strong>Typische Stolperfalle:</strong> Fehlt eine
+                        ENV-Variable, startet das Programm nicht (<code
+                            >context("... fehlt")</code
+                        >
+                        in <code>Config</code>).
+                    </div>
+                </section>
+
+                <section id="mermaid">
+                    <h2>Mermaid-Projektkarte</h2>
+                    <div class="card">
+                        <pre class="mermaid">
+flowchart TD
+    A[src/main.rs<br>Bootstrap] --> B[presentation/http.rs<br>Axum Router/Handler]
+    A --> C[application/user_service.rs<br>Use-Cases + Ports]
+    C --> D[domain/user.rs<br>Fachmodell]
+    C --> E[infrastructure/db/user_repository.rs<br>SQLx Repo]
+    C --> F[infrastructure/jira/client.rs<br>Jira Gateway]
+    A --> G[infrastructure/config.rs<br>ENV laden]
+    B --> C
+    E -->|Postgres| DB[(Supabase PG)]
+    F -->|HTTPS| Jira[(Jira API)]
+</pre>
+                    </div>
+                </section>
+
+                <div class="nav-buttons">
+                    <a href="index.html">← Zurück</a>
+                    <a href="10_architektur.html">Weiter → Architektur</a>
+                </div>
+            </main>
+        </div>
+
+        <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+        <script>
+            hljs.highlightAll();
+        </script>
+    </body>
+</html>

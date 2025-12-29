@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>20 Request Flow</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "dark" });</script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <strong>Request Flow</strong>
+      <nav class="top-nav">
+        <a href="index.html">Home</a>
+        <a href="00_projektkarte.html">Projektkarte</a>
+        <a href="10_architektur.html">Architektur</a>
+        <a href="20_request_flow.html">Flow</a>
+        <a href="30_axum.html">Axum</a>
+        <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+        <a href="40_tokio_async.html">Tokio</a>
+        <a href="50_sqlx.html">SQLx</a>
+        <a href="60_reqwest.html">Reqwest</a>
+        <a href="70_serde.html">Serde</a>
+        <a href="80_errors_anyhow.html">Errors</a>
+        <a href="90_async_trait.html">async-trait</a>
+        <a href="99_glossar.html">Glossar</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="toc">
+      <h3>Abschnitte</h3>
+      <ul>
+        <li><a href="#uhr">End-to-End Ablauf</a></li>
+        <li><a href="#handlers">Beispiel: User anlegen</a></li>
+        <li><a href="#sync">Beispiel: Jira-Sync</a></li>
+        <li><a href="#lernbox">Lernboxen</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <h1>20 Request Flow</h1>
+      <div class="box">
+        <strong>In 1 Satz:</strong> So wandert ein HTTP-Request durch Axum → Service → Domain → Infrastruktur → zurück als Response.
+      </div>
+
+      <section id="uhr">
+        <h2>End-to-End Ablauf</h2>
+        <div class="card">
+<pre class="mermaid">
+sequenceDiagram
+  participant C as Client
+  participant H as Handler (presentation)
+  participant S as UserService (application)
+  participant R as Repo (SQLx)
+  participant J as JiraClient
+  participant DB as Postgres
+  participant JA as Jira API
+
+  C->>H: POST /user/{email}
+  H->>S: create_user(email, department, role)
+  S->>R: create(user)
+  R->>DB: INSERT users...
+  DB-->>R: ok
+  R-->>S: Result(())
+  S-->>H: ok
+  H-->>C: 201 {"email": ...}
+</pre>
+        </div>
+      </section>
+
+      <section id="trace">
+        <h2>Trace einen Request (POST /user/{email})</h2>
+        <ol>
+          <li><strong>Route Match:</strong> <code>src/presentation/http.rs</code> → <code>.route("/user/{email}", post(create_user)...)</code>.</li>
+          <li><strong>Extractors:</strong> <code>Path(email): Path&lt;String&gt;</code> (owned Pfad), <code>Json(body): Json&lt;CreateUserRequest&gt;</code> (Body).</li>
+          <li><strong>Service-Call:</strong> <code>user_service.create_user(&email, &body.department, &body.role).await</code> (borrowed &str).</li>
+          <li><strong>DB-Query:</strong> <code>SqlxUserRepository::create</code> in <code>src/infrastructure/db/user_repository.rs</code> → <code>INSERT INTO users...</code>.</li>
+          <li><strong>Mapping:</strong> Domain <code>JiraUser</code> → <code>JiraUserRow</code> via <code>From</code>-Impl.</li>
+          <li><strong>Fehlerpfad:</strong> Fehler werden als <code>anyhow::Error</code> hochgereicht → <code>ApiError</code> → HTTP 500/404.</li>
+          <li><strong>Response:</strong> <code>(StatusCode::CREATED, Json(UserCreated { email }))</code>.</li>
+        </ol>
+      </section>
+
+      <section id="handlers">
+        <h2>Beispiel: User anlegen (POST /user/{email})</h2>
+        <pre><code class="language-rust">async fn create_user(
+    State(state): State&lt;SharedState&gt;,
+    Path(email): Path&lt;String&gt;,
+    Json(body): Json&lt;CreateUserRequest&gt;,
+) -&gt; ApiResult&lt;impl IntoResponse&gt; {
+    state.user_service
+        .create_user(&email, &body.department, &body.role)
+        .await?;
+    Ok((StatusCode::CREATED, Json(UserCreated { email })))
+}</code></pre>
+        <div class="box">
+          <strong>Merksatz:</strong> Handler kennen nur DTOs, Service kennt die Ports, Domain bleibt IO-frei.
+        </div>
+      </section>
+
+      <section id="walks">
+        <h2>Code-Walkthroughs</h2>
+        <div class="card">
+          <strong>Walk 1: GET /users (Liste)</strong>
+          <ol>
+            <li><code>presentation/http.rs</code>: Route <code>/users</code> → Handler <code>list_users</code>.</li>
+            <li>Handler ruft <code>user_service.get_all_users().await</code>.</li>
+            <li><code>UserService::get_all_users</code> (application) → <code>repo.list_all().await</code>.</li>
+            <li><code>SqlxUserRepository::list_all</code> (infrastructure/db) → <code>SELECT * FROM users</code>, map zu <code>JiraUser</code>.</li>
+            <li>Response: Vec&lt;JiraUser&gt; → <code>UserResponse</code> DTO (presentation) → JSON.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <strong>Walk 2: POST /users/{email}/sync</strong>
+          <ol>
+            <li><code>presentation/http.rs</code>: Route <code>/users/{email}/sync</code> → Handler <code>sync_user</code> (Path extractor).</li>
+            <li>Service: <code>UserService::sync_user_with_jira</code> → lädt User via <code>repo.find_by_email</code>.</li>
+            <li>Jira: <code>JiraClient::fetch_account</code> (infrastructure/jira/client.rs) ruft <code>/rest/api/3/user/search</code> über reqwest.</li>
+            <li>Service updated Domain-Objekt, speichert via <code>repo.update</code>.</li>
+            <li>Response: zurück als <code>UserResponse</code> JSON.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="sync">
+        <h2>Beispiel: Jira-Sync (POST /users/{email}/sync)</h2>
+        <ol>
+          <li>Handler ruft <code>sync_user_with_jira(email)</code> auf.</li>
+          <li>Service lädt User aus Repo → <code>find_by_email</code>.</li>
+          <li>Service ruft Jira-Client <code>fetch_account</code>.</li>
+          <li>Service aktualisiert Domain-Objekt und speichert via <code>update</code>.</li>
+          <li>Response gibt den synchronisierten User zurück.</li>
+        </ol>
+        <div class="box warn">
+          <strong>Typische Stolperfalle:</strong> Wenn Jira keinen User findet, liefert der Client einen Error → wird zu HTTP 500. Optional könnte man das als 404 mappen.
+        </div>
+      </section>
+
+      <section id="lernbox">
+        <h2>Lernboxen</h2>
+        <div class="box">
+          <strong>Mini-Beispiel</strong><br>
+          <pre><code class="language-rust">// Repo-Port: async Trait
+#[async_trait::async_trait]
+pub trait UserRepository {
+    async fn find_by_email(&self, email: &str) -> Result<Option<JiraUser>>;
+    async fn create(&self, user: JiraUser) -> Result&lt;()&gt;;
+}</code></pre>
+        </div>
+        <div class="box">
+          <strong>Mini-Quiz</strong><br>
+          1) Wo wird Basic Auth für Jira gesetzt?<br>
+          2) Wer entscheidet, welcher HTTP-Status bei Fehlern gesendet wird?
+        </div>
+        <div class="box">
+          <strong>Mini-Lab</strong><br>
+          1) Baue einen <code>GET /users/{email}/raw</code>-Handler, der das Domain-Objekt (ohne DTO) als JSON zurückgibt.<br>
+          2) Teste mit <code>curl -v http://localhost:3000/users/alice%40example.com/raw</code> und beachte, welche Felder evtl. nicht JSON-serialisierbar sind.<br>
+          3) Passe ggf. <code>serde</code>-Derives im Domain-Modell an oder mappe explizit.
+        </div>
+      </section>
+
+      <div class="nav-buttons">
+        <a href="10_architektur.html">← Zurück</a>
+        <a href="30_axum.html">Weiter → Axum</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+</body>
+</html>

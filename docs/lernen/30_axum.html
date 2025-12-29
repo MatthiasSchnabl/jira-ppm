@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>30 Axum – Ultra-Tiefgang</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "dark" });</script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <strong>Axum</strong>
+      <nav class="top-nav">
+        <a href="index.html">Home</a>
+        <a href="00_projektkarte.html">Projektkarte</a>
+        <a href="10_architektur.html">Architektur</a>
+        <a href="20_request_flow.html">Flow</a>
+        <a href="30_axum.html">Axum</a>
+        <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+        <a href="40_tokio_async.html">Tokio</a>
+        <a href="50_sqlx.html">SQLx</a>
+        <a href="60_reqwest.html">Reqwest</a>
+        <a href="70_serde.html">Serde</a>
+        <a href="80_errors_anyhow.html">Errors</a>
+        <a href="90_async_trait.html">async-trait</a>
+        <a href="99_glossar.html">Glossar</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="toc">
+      <h3>Abschnitte</h3>
+      <ul>
+        <li><a href="#lernziele">Was du nach diesem Kapitel kannst</a></li>
+        <li><a href="#router">Router & Routen</a></li>
+        <li><a href="#trace">Trace: GET /user/{email}</a></li>
+        <li><a href="#walks">Code-Walkthroughs</a></li>
+        <li><a href="#state">State teilen</a></li>
+        <li><a href="#handler">Handler im Detail</a></li>
+        <li><a href="#signaturen">Signaturen lesen</a></li>
+        <li><a href="#errors">Fehler-Mapping</a></li>
+        <li><a href="#toy">Toy-Examples</a></li>
+        <li><a href="#diagramm">Mermaid</a></li>
+        <li><a href="#labs">Mini-Labs</a></li>
+        <li><a href="#boxes">Konzept-Lernboxen</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <h1>30 Axum – Ultra-Tiefgang</h1>
+      <div class="box">
+        <strong>In 1 Satz:</strong> Axum ist unser Postamt: Der Router sortiert jedes Paket (Request) nach Adresse, die Handler sind die Schalterbeamten, und der gemeinsame Schlüsselbund steckt im <code>AppState</code>.
+      </div>
+
+      <section id="lernziele">
+        <h2>Was du nach diesem Kapitel kannst</h2>
+        <ul>
+          <li>Den kompletten Pfad von <code>/user/{email}</code> und <code>/users/{email}/sync</code> im Code nachvollziehen.</li>
+          <li>Handler-Signaturen (Extractors, Ownership, Result, async) sicher lesen und erklären.</li>
+          <li>Neue Axum-Routen im Projekt hinzufügen und testen.</li>
+          <li>Fehlerpfade erkennen und auf HTTP-Status mappen.</li>
+          <li>State-Sharing mit <code>Arc</code> anwenden und begründen.</li>
+          <li>Eigene Experimente (Labs) durchführen und per <code>curl</code> verifizieren.</li>
+        </ul>
+      </section>
+
+      <section id="router">
+        <h2>Router & Routen (unser Straßennetz)</h2>
+        <pre><code class="language-rust">pub fn router(state: SharedState) -&gt; Router {
+    Router::new()
+        .route("/health", get(health_check))
+        .route("/users", get(list_users))
+        .route("/user/{email}", post(create_user).get(get_user).delete(delete_user))
+        .route("/users/{email}/sync", post(sync_user))
+        .with_state(state)
+}</code></pre>
+        <div class="box">
+          <strong>Kernidee:</strong> Jede <code>.route</code> verknüpft einen Pfad mit Methoden/Handlern. <br>
+          <strong>Warum Rust das so macht:</strong> Typsicherheit der Handler-Signaturen; falsche Extractors brechen beim Kompilieren. <br>
+          <strong>Mini-Beispiel:</strong> <code>.route("/ping", get(ping))</code> bindet GET /ping. <br>
+          <strong>Stolperfalle:</strong> Axum 0.8 nutzt <code>{name}</code>, nicht <code>:name</code>; falsche Syntax löst Panic. <br>
+          <strong>Merksatz:</strong> Router ist die statische Landkarte – falsche Straße, falscher Handler.
+        </div>
+        <div class="box warn">
+          <strong>Metapher 1 (Postamt):</strong> Der Router ist der Sortier-Roboter, der die Adresse liest und das Paket zum richtigen Schalter legt. Ein Doppelpunkt statt Klammern ist wie eine unleserliche Adresse.
+        </div>
+      </section>
+
+      <section id="trace">
+        <h2>Trace: GET /user/{email}</h2>
+        <p>Wir laufen den echten Codepfad ab, Datei für Datei.</p>
+        <div class="card">
+          <strong>Route</strong><br>
+          <code>/user/{email}</code> → Handler <code>get_user</code> in <code>src/presentation/http.rs</code>.
+        </div>
+        <div class="card">
+          <strong>Handler-Signatur</strong><br>
+<pre><code class="language-rust">async fn get_user(
+    State(state): State&lt;SharedState&gt;, // Arc&lt;AppState&gt; (Clone)
+    Path(email): Path&lt;String&gt;,        // owned String
+) -&gt; ApiResult&lt;Json&lt;UserResponse&gt;&gt; { ... }</code></pre>
+          <ul>
+            <li><code>State&lt;SharedState&gt;</code>: Clone eines <code>Arc</code>, kein Borrow nötig.</li>
+            <li><code>Path&lt;String&gt;</code>: nimmt Ownership des Pfadsegments.</li>
+            <li>Rückgabe: <code>Result&lt;Json&lt;UserResponse&gt;, ApiError&gt;</code>; Fehler wandern über <code>?</code>.</li>
+            <li><code>async fn</code>: liefert Future; Axum <code>.await</code>et intern.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <strong>Service-Aufruf</strong><br>
+<pre><code class="language-rust">let user = state.user_service.get_user_by_email(&email).await?;</code></pre>
+          Borrow statt Move (<code>&email</code>), <code>.await</code> treibt den Future an.
+        </div>
+        <div class="card">
+          <strong>Repo & Query</strong><br>
+          <code>application/user_service.rs</code> ruft <code>repo.find_by_email</code>. <br>
+          <code>infrastructure/db/user_repository.rs</code>: <code>SELECT * FROM users WHERE email = $1</code>.
+        </div>
+        <div class="card">
+          <strong>Response</strong><br>
+          Domain <code>JiraUser</code> → <code>UserResponse</code> via <code>From</code>-Impl. Rückgabe <code>Json(user.into())</code>.
+        </div>
+        <div class="box warn">
+          <strong>Metapher 2 (Bibliothek):</strong> Du gibst den Ausleihschein (Path) ab, der Bibliothekar (Handler) fragt im Katalog (Service/Repo), holt das Buch (JiraUser) und steckt es in einen neuen Umschlag (UserResponse).
+        </div>
+      </section>
+
+      <section id="walks">
+        <h2>Code-Walkthroughs (Follow the Code)</h2>
+        <div class="card">
+          <strong>Walk 1: POST /user/{email}</strong>
+          <ol>
+            <li><strong>Route:</strong> <code>/user/{email}</code> → Handler <code>create_user</code> (<code>src/presentation/http.rs</code>).</li>
+            <li><strong>Extractors:</strong> <code>Path(email): String</code>, <code>Json(body): CreateUserRequest</code>, <code>State</code> (Arc).</li>
+            <li><strong>Service:</strong> <code>user_service.create_user(&email, &body.department, &body.role)</code>.</li>
+            <li><strong>Domain:</strong> <code>JiraUser::new</code> baut das Modell.</li>
+            <li><strong>Repo:</strong> <code>SqlxUserRepository::create</code> → <code>INSERT INTO users (...) VALUES (...)</code>.</li>
+            <li><strong>Response:</strong> 201 + <code>UserCreated { email }</code>.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <strong>Walk 2: POST /users/{email}/sync</strong>
+          <ol>
+            <li><strong>Route:</strong> <code>/users/{email}/sync</code> → Handler <code>sync_user</code>.</li>
+            <li><strong>Service:</strong> <code>sync_user_with_jira</code> lädt User → ruft Jira → schreibt DB.</li>
+            <li><strong>Jira:</strong> <code>JiraClient::fetch_account</code> (reqwest, Basic Auth, JSON).</li>
+            <li><strong>Repo:</strong> <code>update</code> mit <code>UPDATE users SET (...) WHERE email = $1</code>.</li>
+            <li><strong>Response:</strong> synchronisierter User als JSON.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="state">
+        <h2>State teilen (Schlüsselbund für alle Schalter)</h2>
+        <pre><code class="language-rust">#[derive(Clone)]
+pub struct AppState {
+    pub user_service: Arc&lt;UserService&lt;SqlxUserRepository, JiraClient&gt;&gt;,
+}
+
+type SharedState = Arc&lt;AppState&gt;;</code></pre>
+        <p><strong>Warum Arc?</strong> DB-Pool und HTTP-Client sind thread-safe; <code>Arc</code> erlaubt Sharing ohne Kopieren.</p>
+        <div class="box">
+          <strong>Kernidee:</strong> <code>Arc</code> teilt Ownership über Threads. <br>
+          <strong>Warum Rust:</strong> Kein GC; Shared Ownership muss explizit sein (<code>Send + Sync</code> nötig). <br>
+          <strong>Mini-Beispiel:</strong> <code>let a = Arc::new(5); let b = a.clone();</code>. <br>
+          <strong>Stolperfalle:</strong> Mutation braucht zusätzliche Guards (Mutex), hier nicht nötig. <br>
+          <strong>Merksatz:</strong> Arc = mehrere Schlüssel, ein Tresor.
+        </div>
+      </section>
+
+      <section id="handler">
+        <h2>Handler im Detail (Schalterbeamte)</h2>
+        <pre><code class="language-rust">// GET /user/{email}
+async fn get_user(State(state): State&lt;SharedState&gt;, Path(email): Path&lt;String&gt;)
+    -&gt; ApiResult&lt;Json&lt;UserResponse&gt;&gt; {
+    let user = state.user_service.get_user_by_email(&email).await?;
+    Ok(Json(user.into()))
+}</code></pre>
+        <pre><code class="language-rust">// POST /user/{email}
+async fn create_user(
+    State(state): State&lt;SharedState&gt;,
+    Path(email): Path&lt;String&gt;,
+    Json(body): Json&lt;CreateUserRequest&gt;,
+) -&gt; ApiResult&lt;impl IntoResponse&gt; {
+    state.user_service.create_user(&email, &body.department, &body.role).await?;
+    Ok((StatusCode::CREATED, Json(UserCreated { email })))
+}</code></pre>
+        <div class="box warn">
+          <strong>Kernidee:</strong> Extractors übernehmen Parsing; Handler bleibt dünn. <br>
+          <strong>Stolperfalle:</strong> Body-Felder müssen lowercase sein; E-Mail im Pfad URL-encoden (<code>@</code> → <code>%40</code>). <br>
+          <strong>Merksatz:</strong> Dünne Handler, fette Services.
+        </div>
+        <div class="card">
+          <strong>Zeile für Zeile: delete_user</strong>
+<pre><code class="language-rust">async fn delete_user(State(state): State&lt;SharedState&gt;, Path(email): Path&lt;String&gt;)
+    -&gt; ApiResult&lt;impl IntoResponse&gt; {
+    state.user_service.delete_user(&email).await?; // &email: Borrow, ? propagiert
+    Ok(StatusCode::NO_CONTENT) // IntoResponse impl für StatusCode
+}</code></pre>
+          <ul>
+            <li><code>State(state)</code> → Arc-Clone.</li>
+            <li><code>&email</code> → Borrow, kein Move.</li>
+            <li><code>? </code> → Fehler wird <code>ApiError</code>.</li>
+            <li><code>StatusCode</code> → hat <code>IntoResponse</code>.</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="signaturen">
+        <h2>Signaturen lesen</h2>
+        <h3>Beispiel 1: Handler create_user</h3>
+<pre><code class="language-rust">async fn create_user(
+    State(state): State&lt;SharedState&gt;, // Clone Arc&lt;AppState&gt;
+    Path(email): Path&lt;String&gt;,        // owned String
+    Json(body): Json&lt;CreateUserRequest&gt;, // owned DTO
+) -&gt; ApiResult&lt;impl IntoResponse&gt;</code></pre>
+        <ul>
+          <li><strong>T vs &T:</strong> Extractors liefern Owned; Service bekommt <code>&str</code>-Borrows, spart Clones.</li>
+          <li><strong>Result:</strong> <code>ApiResult</code> = <code>Result&lt;T, ApiError&gt;</code>; <code>?</code> beendet bei Fehler.</li>
+          <li><strong>async:</strong> kompiliert zu Future; Axum ruft sie asynchron auf.</li>
+        </ul>
+        <h3>Beispiel 2: Service get_user_by_email</h3>
+<pre><code class="language-rust">pub async fn get_user_by_email(&self, email: &str) -&gt; Result&lt;JiraUser&gt;</code></pre>
+        <ul>
+          <li><code>&self</code>: Borrow, thread-safe dank <code>Send + Sync</code> im Repo/Gateway.</li>
+          <li><code>&str</code>: Borrow des Pfad-Strings.</li>
+          <li><code>Result&lt;JiraUser&gt;</code>: Owned Domain-Objekt zurück; Fehler: <code>anyhow::Error</code>.</li>
+          <li>Future: Arbeit passiert bei <code>.await</code>.</li>
+        </ul>
+      </section>
+
+      <section id="errors">
+        <h2>Fehler-Mapping (vom Stolperstein zum Statuscode)</h2>
+        <pre><code class="language-rust">impl From&lt;anyhow::Error&gt; for ApiError {
+    fn from(err: anyhow::Error) -&gt; Self {
+        if err.to_string().to_ascii_lowercase().contains("not found") {
+            return Self::new(StatusCode::NOT_FOUND, err.to_string());
+        }
+        Self::new(StatusCode::INTERNAL_SERVER_ERROR, err.to_string())
+    }
+}</code></pre>
+        <p><strong>Idee:</strong> Alles wird zu <code>ApiError</code>. <code>IntoResponse</code> macht daraus HTTP + JSON.</p>
+        <div class="box">
+          <strong>Kernidee:</strong> <code>From</code>-Impl erlaubt automatisches Mapping via <code>?</code>. <br>
+          <strong>Warum Rust:</strong> Explizite Fehlerbahnen statt Exceptions. <br>
+          <strong>Stolperfalle:</strong> String-Matching „not found“ ist fragil; besser wäre eigener Fehler-Typ. <br>
+          <strong>Merksatz:</strong> Fehlerfluss ist auch Datenfluss – gib ihm Struktur.
+        </div>
+      </section>
+
+      <section id="toy">
+        <h2>Isolierte Rust Toy-Examples</h2>
+        <h3>Toy 1: Borrow vs Move</h3>
+<pre><code class="language-rust">fn greet_owned(name: String) -&gt; String { format!("Hi {name}") }
+fn greet_borrow(name: &str) -&gt; String { format!("Hi {name}") }
+
+fn main() {
+    let s = String::from("Alice");
+    let a = greet_borrow(&s); // s weiter nutzbar
+    let b = greet_owned(s);   // s bewegt
+    // println!("{s}"); // wäre Fehler
+    println!("{a} / {b}");
+}</code></pre>
+        <p><strong>Lernpunkt:</strong> Handler nehmen Owned aus Extractors, Services bevorzugen Borrows.</p>
+
+        <h3>Toy 2: Result + ? + From</h3>
+<pre><code class="language-rust">use std::num::ParseIntError;
+
+#[derive(Debug)]
+struct MyErr(String);
+impl From&lt;ParseIntError&gt; for MyErr {
+    fn from(e: ParseIntError) -&gt; Self { MyErr(e.to_string()) }
+}
+
+fn parse_num(s: &str) -&gt; Result&lt;i32, MyErr&gt; {
+    let n: i32 = s.parse()?; // ? nutzt From
+    Ok(n)
+}
+
+fn main() {
+    println!("{:?}", parse_num("42"));
+    println!("{:?}", parse_num("xx"));
+}</code></pre>
+        <p><strong>Lernpunkt:</strong> Identisch zum <code>ApiError</code>-Mapping im Handler.</p>
+      </section>
+
+      <section id="diagramm">
+        <h2>Mermaid: POST /user/{email}</h2>
+<pre class="mermaid">
+sequenceDiagram
+  participant C as Client
+  participant R as Router
+  participant H as Handler create_user
+  participant S as UserService
+  participant Repo as SqlxUserRepository
+  participant DB as Postgres
+
+  C->>R: POST /user/{email} + JSON
+  R->>H: dispatch
+  H->>S: create_user(&email, dept, role)
+  S->>Repo: create(JiraUser)
+  Repo->>DB: INSERT users(...)
+  DB-->>Repo: ok
+  Repo-->>S: Result&lt;()&gt;
+  S-->>H: ok
+  H-->>C: 201 {"email": ...}
+</pre>
+      </section>
+
+      <section id="labs">
+        <h2>Mini-Labs (Hands-on)</h2>
+        <div class="card">
+          <strong>Lab 1: Status-Route</strong>
+          <ol>
+            <li>Füge in <code>src/presentation/http.rs</code> <code>.route("/user/{email}/status", get(status_user))</code> hinzu.</li>
+            <li>Handler: hole User via <code>get_user_by_email</code>, mappe auf DTO <code>{ email, jiraSync }</code>.</li>
+            <li>Prüfen: <code>cargo check</code>, dann <code>curl http://localhost:3000/user/alice%40example.com/status</code>.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <strong>Lab 2: Health-Details</strong>
+          <ol>
+            <li>Erweitere <code>router</code> um <code>/health/details</code>.</li>
+            <li>Handler: zähle User <code>state.user_service.get_all_users().await?.len()</code>, gib JSON <code>{"status":"ok","count":N}</code> zurück.</li>
+            <li>Prüfen: <code>cargo check</code>, <code>curl http://localhost:3000/health/details</code>.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="boxes">
+        <h2>Konzept-Lernboxen</h2>
+        <div class="box">
+          <strong>Kernidee:</strong> Extractors sind Parser für Pfad/Body/State.<br>
+          <em>Warum Rust:</em> Typsicherheit zur Compile-Zeit.<br>
+          <em>Mini:</em> <code>Path&lt;u32&gt;</code> validiert Zahlenpfade.<br>
+          <em>Stolperfalle:</em> Falscher Typ → 400.<br>
+          <em>Merksatz:</em> Extractors = Türsteher mit Ausweis-Kontrolle.
+        </div>
+        <div class="box">
+          <strong>Kernidee:</strong> <code>Arc</code> teilt Ressourcen ohne Kopie.<br>
+          <em>Warum Rust:</em> Kein GC, explizite Shared-Ownership.<br>
+          <em>Mini:</em> <code>Arc::clone</code> kostet nur einen Zähler.<br>
+          <em>Stolperfalle:</em> Mutation braucht Mutex.<br>
+          <em>Merksatz:</em> Arc = Mehrfach-Schlüssel, ein Tresor.
+        </div>
+        <div class="box">
+          <strong>Kernidee:</strong> <code>Result</code> + <code>?</code> formen den Fehlerfluss.<br>
+          <em>Warum Rust:</em> Keine Exceptions; explizite Kontrolle.<br>
+          <em>Mini:</em> <code>g()?; Ok(())</code>.<br>
+          <em>Stolperfalle:</em> Code nach <code>?</code> läuft bei Fehler nicht.<br>
+          <em>Merksatz:</em> <code>?</code> ist die Notbremse.
+        </div>
+        <div class="box">
+          <strong>Kernidee:</strong> <code>IntoResponse</code> macht Rückgaben HTTP-fähig.<br>
+          <em>Warum Rust:</em> Trait-basiert, flexibel.<br>
+          <em>Mini:</em> <code>(StatusCode::OK, "hi").into_response()</code>.<br>
+          <em>Stolperfalle:</em> Kein <code>IntoResponse</code> → Kompilierfehler.<br>
+          <em>Merksatz:</em> Alles Rückgabefähige implementiert <code>IntoResponse</code>.
+        </div>
+        <div class="box">
+          <strong>Kernidee:</strong> Pfad-Parameter mit <code>{}</code> sind Typsafe.<br>
+          <em>Warum Rust:</em> Weniger Runtime-Fehler, mehr Compile-Sicherheit.<br>
+          <em>Mini:</em> <code>/user/{id}</code> + <code>Path&lt;u64&gt;</code>.<br>
+          <em>Stolperfalle:</em> <code>:id</code> → Panic in 0.8.<br>
+          <em>Merksatz:</em> Geschwungene Klammern sind der Ausleihschein.
+        </div>
+        <div class="box">
+          <strong>Kernidee:</strong> Dünne Handler, dicke Services.<br>
+          <em>Warum Rust:</em> Testbarkeit, klare Ownership-Grenzen.<br>
+          <em>Mini:</em> Handler ruft nur Service, kein SQL.<br>
+          <em>Stolperfalle:</em> Logik in Handler erschwert Tests.<br>
+          <em>Merksatz:</em> Präsentation präsentiert, Application orchestriert.
+        </div>
+      </section>
+
+      <div class="nav-buttons">
+        <a href="20_request_flow.html">← Zurück</a>
+        <a href="40_tokio_async.html">Weiter → Tokio & Async</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+</body>
+</html>

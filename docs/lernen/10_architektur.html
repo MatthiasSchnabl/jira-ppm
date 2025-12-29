@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>10 Architektur</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "dark" });</script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <strong>Architektur</strong>
+      <nav class="top-nav">
+        <a href="index.html">Home</a>
+        <a href="00_projektkarte.html">Projektkarte</a>
+        <a href="10_architektur.html">Architektur</a>
+        <a href="20_request_flow.html">Flow</a>
+        <a href="30_axum.html">Axum</a>
+        <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+        <a href="40_tokio_async.html">Tokio</a>
+        <a href="50_sqlx.html">SQLx</a>
+        <a href="60_reqwest.html">Reqwest</a>
+        <a href="70_serde.html">Serde</a>
+        <a href="80_errors_anyhow.html">Errors</a>
+        <a href="90_async_trait.html">async-trait</a>
+        <a href="99_glossar.html">Glossar</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="toc">
+      <h3>Abschnitte</h3>
+      <ul>
+        <li><a href="#layer">Layer-Übersicht</a></li>
+        <li><a href="#module">Module im Projekt</a></li>
+        <li><a href="#mermaid">Diagramm</a></li>
+        <li><a href="#lernbox">Lernboxen</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <h1>10 Architektur</h1>
+      <div class="box">
+        <strong>In 1 Satz:</strong> Wir trennen Präsentation, Anwendungslogik, Fachmodell und Infrastruktur – so bleibt das Projekt testbar und erweiterbar.
+      </div>
+
+      <section id="layer">
+        <h2>Layer-Übersicht</h2>
+        <ul>
+          <li><strong>Presentation</strong>: Axum-Router/Handler in <code>src/presentation/http.rs</code>. Keine DB-Logik, nur DTOs/Fehler-Mapping.</li>
+          <li><strong>Application</strong>: Use-Cases in <code>application/user_service.rs</code>. Kennt Ports (Traits), aber keine DB/HTTP-Details.</li>
+          <li><strong>Domain</strong>: Fachmodell in <code>domain/user.rs</code>. Nur Regeln und Typen, kein IO.</li>
+          <li><strong>Infrastructure</strong>: Adapter in <code>infrastructure/db</code> (SQLx) und <code>infrastructure/jira</code> (reqwest) plus <code>config.rs</code>.</li>
+        </ul>
+      </section>
+
+      <section id="module">
+        <h2>Module im Projekt</h2>
+        <ul>
+          <li><code>application::UserService</code> – orchestriert Repo (DB) und Jira-Gateway.</li>
+          <li><code>domain::JiraUser</code> – enthält Abteilung, Rolle, Flags; erzeugt über <code>new</code>.</li>
+          <li><code>infrastructure::db::SqlxUserRepository</code> – implementiert <code>UserRepository</code>-Port.</li>
+          <li><code>infrastructure::jira::JiraClient</code> – implementiert <code>JiraGateway</code>-Port.</li>
+          <li><code>presentation::http</code> – Axum-Routen: <code>/users</code>, <code>/user/{email}</code>, <code>/users/{email}/sync</code>.</li>
+        </ul>
+      </section>
+
+      <section id="mermaid">
+        <h2>Architektur-Diagramm</h2>
+        <div class="card">
+<pre class="mermaid">
+flowchart LR
+    P[Presentation<br>Axum Handler] --> A[Application<br>UserService]
+    A --> D[Domain<br>JiraUser]
+    A --> R[Infrastructure DB<br>SqlxUserRepository]
+    A --> J[Infrastructure Jira<br>JiraClient]
+    R --> PG[(Postgres)]
+    J --> API[(Jira API)]
+</pre>
+        </div>
+      </section>
+
+      <section id="lernbox">
+        <h2>Lernboxen</h2>
+        <div class="box">
+          <strong>Warum ist das so?</strong><br>
+          Die Layer schützen die Domain vor Framework-Details. Du kannst Axum austauschen, ohne die Use-Cases umzuschreiben.
+        </div>
+        <div class="box">
+          <strong>Mini-Beispiel</strong><br>
+          <pre><code class="language-rust">// Anwendung ruft nur Traits:
+pub async fn sync_user_with_jira(&self, email: &str) -> Result<JiraUser> {
+    let mut user = self.repo.find_by_email(email).await?.ok_or_else(|| anyhow!("User not found"))?;
+    let dto = self.jira.fetch_account(&user.email).await?;
+    user.display_name = Some(dto.display_name);
+    self.repo.update(user.clone()).await?;
+    Ok(user)
+}</code></pre>
+        </div>
+        <div class="box warn">
+          <strong>Typische Stolperfalle</strong><br>
+          Handler sollten keine SQLx-Query aufrufen – immer über den Service gehen, sonst bricht die Trennung.
+        </div>
+        <div class="box">
+          <strong>Merksatz</strong><br>
+          „Domain kennt niemanden, Application kennt Ports, Infrastructure kennt alle.“
+        </div>
+        <div class="box">
+          <strong>Mini-Quiz (2 Fragen)</strong><br>
+          1) Darf <code>domain</code> <code>anyhow</code> verwenden?<br>
+          2) Wo liegt die Mapping-Logik DTO → Domain?
+        </div>
+      </section>
+
+      <div class="nav-buttons">
+        <a href="00_projektkarte.html">← Zurück</a>
+        <a href="20_request_flow.html">Weiter → Request Flow</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+</body>
+</html>

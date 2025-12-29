@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>70 Serde</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: true, theme: "dark" });</script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <strong>Serde</strong>
+      <nav class="top-nav">
+        <a href="index.html">Home</a>
+        <a href="00_projektkarte.html">Projektkarte</a>
+        <a href="10_architektur.html">Architektur</a>
+        <a href="20_request_flow.html">Flow</a>
+        <a href="30_axum.html">Axum</a>
+        <a href="35_rust_konzepte.html">Rust-Konzepte</a>
+        <a href="40_tokio_async.html">Tokio</a>
+        <a href="50_sqlx.html">SQLx</a>
+        <a href="60_reqwest.html">Reqwest</a>
+        <a href="70_serde.html">Serde</a>
+        <a href="80_errors_anyhow.html">Errors</a>
+        <a href="90_async_trait.html">async-trait</a>
+        <a href="99_glossar.html">Glossar</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page">
+    <aside class="toc">
+      <h3>Abschnitte</h3>
+      <ul>
+        <li><a href="#dto">DTOs in Handlern</a></li>
+        <li><a href="#jira">Jira DTO</a></li>
+        <li><a href="#lernbox">Lernboxen</a></li>
+      </ul>
+    </aside>
+
+    <main>
+      <h1>70 Serde</h1>
+      <div class="box">
+        <strong>In 1 Satz:</strong> Serde wandelt JSON ↔ Rust-Structs für HTTP-Body und Jira-Responses.
+      </div>
+
+      <section id="dto">
+        <h2>DTOs in Handlern</h2>
+        <pre><code class="language-rust">#[derive(Debug, Deserialize)]
+struct CreateUserRequest {
+    department: String,
+    role: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UserResponse {
+    email: String,
+    display_name: Option&lt;String&gt;,
+    department: String,
+    jira_status: Option&lt;bool&gt;,
+    jira_user_id: Option&lt;String&gt;,
+    user_app_status: bool,
+    user_role: String,
+    jira_sync: bool,
+}</code></pre>
+        <div class="box">
+          <strong>Merksatz:</strong> <code>rename_all = "camelCase"</code> sorgt für JS-freundliche Felder, auch wenn Rust-Felder snake_case sind.
+        </div>
+      </section>
+
+      <section id="jira">
+        <h2>Jira DTO</h2>
+        <p><code>infrastructure/jira/dto.rs</code> enthält das Response-DTO der Jira-API (<code>JiraUserDto</code>). Es wird direkt mit <code>.json&lt;Vec&lt;JiraUserDto&gt;&gt;()</code> geparsed.</p>
+        <div class="box warn">
+          <strong>Typische Stolperfalle:</strong> Wenn Jira-Felder fehlen/anders heißen, schlägt Deserialisierung fehl. Nutze <code>#[serde(rename = "...")]</code>, falls nötig.
+        </div>
+      </section>
+
+      <section id="lernbox">
+        <h2>Lernboxen</h2>
+        <div class="box">
+          <strong>Mini-Beispiel</strong><br>
+          <pre><code class="language-rust">// Default-Werte setzen:
+#[derive(Deserialize)]
+struct Settings {
+    #[serde(default = "default_limit")]
+    limit: u32,
+}
+fn default_limit() -&gt; u32 { 50 }</code></pre>
+        </div>
+        <div class="box">
+          <strong>Mini-Quiz</strong><br>
+          1) Wo wird <code>rename_all = "camelCase"</code> genutzt?<br>
+          2) Wie parse ich eine Liste aus JSON? (Antwort: <code>.json::<Vec&lt;MyDto&gt;>()</code>)
+        </div>
+      </section>
+
+      <div class="nav-buttons">
+        <a href="60_reqwest.html">← Zurück</a>
+        <a href="80_errors_anyhow.html">Weiter → Errors & anyhow</a>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/highlight.min.js"></script>
+  <script>hljs.highlightAll();</script>
+</body>
+</html>
