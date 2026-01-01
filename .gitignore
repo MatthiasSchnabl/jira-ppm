@@ -1,2 +1,8 @@
 /target
 .env
+.env.local
+.cursor/
+node_modules/
+.next/
+*.log
+.DS_Store

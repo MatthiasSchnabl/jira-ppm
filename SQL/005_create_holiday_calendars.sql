@@ -22,3 +22,9 @@ CREATE INDEX idx_holidays_calendar_date ON holidays(holiday_calendar_id, date);
 -- Seed: DE-BY Kalender
 INSERT INTO holiday_calendars (code, name) VALUES ('DE-BY', 'Deutschland - Bayern');
 
+
+
+
+
+
+

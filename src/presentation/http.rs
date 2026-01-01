@@ -11,6 +11,7 @@ use chrono::NaiveDate;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use tower_http::cors::{CorsLayer, Any};
 use uuid::Uuid;
 
 use crate::{
@@ -46,6 +47,13 @@ type SharedState = Arc<AppState>;
 type ApiResult<T> = Result<T, ApiError>;
 
 pub fn router(state: SharedState) -> Router {
+    // CORS-Konfiguration für Next.js Frontend
+    let cors = CorsLayer::new()
+        .allow_origin(Any) // In Produktion sollte hier die spezifische Frontend-URL stehen
+        .allow_methods(Any)
+        .allow_headers(Any)
+        .expose_headers(Any);
+
     Router::new()
         .route("/health", get(health_check))
         // User endpoints
@@ -73,6 +81,7 @@ pub fn router(state: SharedState) -> Router {
         // Capacity endpoints
         .route("/users/{email}/capacity", get(get_capacity))
         .route("/users/{email}/capacity/daily", get(get_daily_capacity))
+        .layer(cors)
         .with_state(state)
 }
 

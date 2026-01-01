@@ -18,3 +18,9 @@ CREATE TABLE user_holiday_calendar_assignments (
 
 CREATE INDEX idx_user_holiday_cal_user ON user_holiday_calendar_assignments(user_email);
 
+
+
+
+
+
+

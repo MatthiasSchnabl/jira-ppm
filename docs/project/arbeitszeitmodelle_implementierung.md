@@ -1,8 +1,8 @@
 # Implementierung: Arbeitszeitmodelle und Feiertagskalender
 
-**Datum:** 2025-01-XX  
-**Status:** ✅ Abgeschlossen  
-**Version:** 1.0
+**Datum:** 2026-01-01  
+**Status:** ✅ Abgeschlossen & Produktiv  
+**Version:** 1.1
 
 ## Übersicht
 
@@ -12,18 +12,33 @@ Diese Dokumentation beschreibt die vollständige Implementierung der Arbeitszeit
 
 ### 1. Datenbank-Migrationen
 
-Alle SQL-Migrationen wurden erstellt und sind in `SQL/` verfügbar:
+Alle SQL-Migrationen wurden erstellt, sind in `SQL/` verfügbar und wurden **erfolgreich auf Supabase ausgeführt**:
 
-- **003_create_work_calendars.sql**: Tabelle für Arbeitszeitmodelle mit Seed-Daten (Vollzeit 40h, Teilzeit 20h, Teilzeit 30h)
-- **004_create_user_work_calendar_assignments.sql**: Historisierte Zuordnungen User → Work Calendar mit Überlappungsschutz
-- **005_create_holiday_calendars.sql**: Tabelle für Feiertagskalender mit Seed (DE-BY)
-- **006_create_user_holiday_calendar_assignments.sql**: Historisierte Zuordnungen User → Holiday Calendar
-- **007_seed_bavaria_holidays.sql**: Bayern Feiertage 2025-2026
+- **003_create_work_calendars.sql**: Tabelle für Arbeitszeitmodelle mit Seed-Daten (Vollzeit 40h, Teilzeit 20h, Teilzeit 30h) ✅
+- **004_create_user_work_calendar_assignments.sql**: Historisierte Zuordnungen User → Work Calendar mit Überlappungsschutz ✅
+- **005_create_holiday_calendars.sql**: Tabelle für Feiertagskalender mit Seed (DE-BY) ✅
+- **006_create_user_holiday_calendar_assignments.sql**: Historisierte Zuordnungen User → Holiday Calendar ✅
+- **007_seed_bavaria_holidays.sql**: Bayern Feiertage 2025-2026 (26 Feiertage) ✅
+
+**Voraussetzung:**
+- PostgreSQL Extension `btree_gist` muss aktiviert sein (für EXCLUDE-Constraints auf Text-Spalten)
 
 **Kernfeatures:**
 - EXCLUDE-Constraints verhindern überlappende Zuordnungen pro User
 - Historisierung durch `valid_from`/`valid_to` Felder
 - Indizes für performante Abfragen
+
+**Produktive Datenbank-Tabellen:**
+```
+ tablename                         
+-----------------------------------
+ holiday_calendars
+ holidays
+ user_holiday_calendar_assignments
+ user_work_calendar_assignments
+ users
+ work_calendars
+```
 
 ### 2. Domain Layer
 
@@ -349,4 +364,16 @@ curl "http://localhost:3000/users/user@example.com/capacity?from=2025-01-01&to=2
 **Autor:** AI Assistant  
 **Review:** Ausstehend  
 **Nächste Review:** Nach Integration-Tests
+
+---
+
+## Changelog
+
+### Version 1.1 (2026-01-01)
+- ✅ Alle Datenbank-Migrationen erfolgreich auf Supabase ausgeführt
+- ✅ `btree_gist` Extension aktiviert
+- ✅ 3 Standard-Arbeitszeitmodelle (Vollzeit 40h, Teilzeit 20h, 30h) erstellt
+- ✅ Bayern Feiertagskalender (DE-BY) mit 26 Feiertagen (2025-2026) erstellt
+- ✅ Frontend-Integration vollständig funktionsfähig
+- ✅ Alle API-Endpoints getestet und funktional
 

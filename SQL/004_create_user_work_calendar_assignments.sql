@@ -20,3 +20,9 @@ CREATE TABLE user_work_calendar_assignments (
 CREATE INDEX idx_user_work_cal_user ON user_work_calendar_assignments(user_email);
 CREATE INDEX idx_user_work_cal_valid ON user_work_calendar_assignments(valid_from, valid_to);
 
+
+
+
+
+
+
